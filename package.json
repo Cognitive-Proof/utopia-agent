@@ -1,0 +1,40 @@
+{
+  "name": "utopia-agent",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "An agent that people connect to their wallet: they ask it in a chat, it acts on websites, and the sites ask them",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-force-exit --test-timeout=90000 tests/*.test.ts"
+  },
+  "dependencies": {
+    "@cognitiveproof/didcomm-kit": "0.4.0",
+    "@credo-ts/core": "0.8.0-alpha-20261203095846",
+    "@credo-ts/didcomm": "0.8.0-alpha-20261203095846",
+    "@credo-ts/node": "0.8.0-alpha-20261203095846",
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "class-transformer": "0.5.1",
+    "express": "^5.3.0",
+    "htmlparser2": "^10.0.0",
+    "mongodb": "^7.10.1",
+    "qrcode": "^1.5.4",
+    "tsx": "^4.20.0",
+    "undici": "^7.0.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@cognitiveproof/didcomm-test-wallet": "0.4.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.19.0",
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "@credo-ts/core": "$@credo-ts/core",
+    "@credo-ts/didcomm": "$@credo-ts/didcomm"
+  }
+}

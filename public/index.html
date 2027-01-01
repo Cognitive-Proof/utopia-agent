@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Utopia Agent</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<main>
+  <h1 id="name">Utopia Agent</h1>
+  <p class="lead">Ask it in your wallet to do something on a website. It does the work, and the site asks you whatever only you can answer.</p>
+  <p id="status" role="status"></p>
+
+  <section id="new" hidden>
+    <ol>
+      <li>Connect your wallet, and let the agent act for you.</li>
+      <li>Write to it there, as you would to a person: “Go to films.utopia-world.dev and reserve Two Left Skis for me.”</li>
+      <li>Your wallet asks before the agent deals with a new site. If the site wants you to agree to terms or show a credential, it asks your wallet itself.</li>
+    </ol>
+    <button id="connect">Connect your wallet</button>
+    <p class="small">The agent can’t agree to anything or show your credentials: it has no key for that, and your answers go straight to the site.</p>
+  </section>
+
+  <section id="invited" hidden>
+    <h2>Connect your wallet</h2>
+    <p>In Open Wallet, go to Requests and choose “Scan QR code”, or “Paste a link”. The code is for one wallet.</p>
+    <img id="qr" alt="QR code of the invitation" width="320" height="320">
+    <label for="link">Or the link</label>
+    <textarea id="link" rows="3" readonly></textarea>
+    <button id="copy">Copy the link</button>
+  </section>
+
+  <section id="asking" hidden>
+    <h2>One more step</h2>
+    <p>Your wallet is connected. Under Requests, it asks whether this agent may act for you.</p>
+  </section>
+
+  <section id="allowed" hidden>
+    <h2>Connected</h2>
+    <p>Write to it in your wallet, under Connections.</p>
+    <h3>Sites it may deal with</h3>
+    <ul id="sites"></ul>
+    <p class="small">You decide about these in your wallet, under Agents. There you can take one back, or disconnect the agent.</p>
+    <h3>What it did</h3>
+    <ul id="activity"></ul>
+    <p class="small">Sites know it as <code id="did"></code></p>
+  </section>
+
+  <section id="over" hidden>
+    <h2>Not connected</h2>
+    <p>This agent doesn’t act for you.</p>
+    <button id="again">Connect your wallet</button>
+  </section>
+</main>
+</body>
+</html>

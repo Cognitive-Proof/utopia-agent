@@ -1,0 +1,28 @@
+# Add these to LibreChat's librechat.yaml, and UTOPIA_AGENT_TOOLS_TOKEN to its .env: the text in data/tools-token.
+interface:
+  remoteAgents:
+    use: true
+    create: true
+
+endpoints:
+  agents:
+    remoteApi:
+      background:
+        enabled: true
+      a2a:
+        enabled: true
+
+mcpSettings:
+  allowedAddresses:
+    - 'localhost:4040'
+
+mcpServers:
+  utopia-agent:
+    title: 'Act on websites'
+    type: streamable-http
+    url: http://localhost:4040/mcp
+    timeout: 60000
+    headers:
+      Authorization: 'Bearer ${UTOPIA_AGENT_TOOLS_TOKEN}'
+      # This is how Utopia Agent knows whose agent a tool call is for
+      X-Conversation-Id: '{{LIBRECHAT_BODY_CONVERSATIONID}}'

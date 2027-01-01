@@ -1,0 +1,27 @@
+:root { --ink: #16242c; --wall: #dfe9e6; --paper: #fbfdfc; --muted: #4b5f67; --line: #b4c5c1; --button: #16242c; --on-button: #fff }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; color: var(--ink); background: var(--wall); font: 400 1.0625rem/1.5 system-ui, sans-serif }
+main { max-width: 42rem; margin: 0 auto; padding: clamp(1.5rem, 6vw, 4rem) 1.25rem }
+h1, h2, h3 { margin: 0; line-height: 1.1; text-wrap: balance }
+h1 { font-size: clamp(2.25rem, 7vw, 3.5rem) }
+h2 { font-size: 1.6rem }
+h3 { font-size: 1.1rem; margin-top: 1.5rem }
+.lead { font-size: 1.2rem; max-width: 34rem }
+.small { color: var(--muted); font-size: .9375rem }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; padding: 1.5rem; margin-top: 1.5rem }
+ol, ul { padding-left: 1.25rem }
+li + li { margin-top: .5rem }
+time { color: var(--muted); font-size: .875rem; margin-left: .5rem }
+code { overflow-wrap: anywhere }
+button { font: inherit; font-weight: 600; color: var(--on-button); background: var(--button); border: 0; border-radius: .375rem; padding: .7rem 1.1rem; cursor: pointer }
+button:disabled { opacity: .6 }
+:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px }
+#qr { display: block; width: min(100%, 20rem); height: auto; background: #fff }
+label { display: block; margin-top: 1rem }
+textarea { font: .875rem/1.4 ui-monospace, monospace; width: 100%; margin: .25rem 0 .75rem; padding: .5rem; color: inherit; background: var(--wall); border: 1px solid var(--line); border-radius: .375rem; resize: vertical }
+#status:empty { display: none }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6efec; --wall: #10191d; --paper: #18252b; --muted: #a3b6b8; --line: #33464d; --button: #e6efec; --on-button: #16242c }
+  :focus-visible { outline-color: #7cb7f2 }
+}
