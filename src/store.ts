@@ -41,6 +41,8 @@ export type ChatMessage = {
   person: string
   receivedAt: Date
   state: 'queued' | 'answered' | 'done'
+  /** Whether it counts towards what one person can ask in an hour. */
+  counts?: boolean
   text?: string
   threadId?: string
   /** Where it was sent in LibreChat, kept so that a repeat after a crash is the same call. */

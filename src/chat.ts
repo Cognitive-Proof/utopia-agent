@@ -10,6 +10,8 @@ export interface IncomingMessage {
   id: string;
   text: string;
   receivedAt: Date;
+  /** It goes on with what they asked before, so the limits have let it through already. */
+  goesOn?: boolean;
 }
 
 export interface ChatOptions {
@@ -23,6 +25,10 @@ export interface ChatOptions {
   send: (person: string, text: string, threadId?: string) => Promise<void>;
   answerTimeoutMs: number;
   maxQueued: number;
+  /** How many people the model works for at the same time. */
+  maxAtOnce: number;
+  /** How much one person can ask in an hour. */
+  maxPerHour: number;
   maxMessageChars: number;
   pollMs?: number;
   /** Waits between attempts. Their number is how often something is tried again. */
@@ -39,6 +45,7 @@ export interface Chats {
   stop(): Promise<void>;
 }
 
+const HOUR = 3_600_000;
 const RETRY_MS = [1_000, 3_000, 10_000, 30_000, 60_000];
 
 const TEXTS = {
@@ -50,6 +57,8 @@ const TEXTS = {
   slow: 'This took too long, so I stopped. Please try again.',
   unavailable: 'The agent cannot be reached at the moment. Please try again later.',
   long: 'That message is too long for me.',
+  full: 'I’m busy with other people’s requests right now. Please try again in a few minutes.',
+  enough: 'That’s as much as I can do for you within an hour. Please try again later.',
   busy: 'There are too many messages waiting. Please wait for an answer first.',
 } as const;
 
@@ -68,6 +77,8 @@ export function createChats(options: ChatOptions): Chats {
   const { signal } = stopping;
   const workers = new Map<string, Promise<void>>();
   const notices = new Set<Promise<void>>();
+  /** Whom the model works for, or is about to. */
+  const served = new Set<string>();
 
   /** Tries again what may work later. */
   async function persist<T>(work: () => Promise<T>, canRetry: (error: unknown) => boolean) {
@@ -107,6 +118,7 @@ export function createChats(options: ChatOptions): Chats {
 
   async function ask(message: ChatMessage, text: string): Promise<string> {
     const { person } = message;
+    served.add(person);
     const deadline = Date.now() + options.answerTimeoutMs;
     const { startedTask } = message;
     let task = await (startedTask
@@ -214,8 +226,9 @@ export function createChats(options: ChatOptions): Chats {
       .finally(async () => {
         workers.delete(person);
         // One that came in after the worker's last look
-        if (!failed && !signal.aborted && (await nextOf(person).catch(() => null)))
-          wake(person);
+        const more = !signal.aborted && (await nextOf(person).catch(() => null));
+        if (more && !failed) wake(person);
+        else if (!workers.has(person)) served.delete(person);
       });
     workers.set(person, worker);
   }
@@ -223,7 +236,7 @@ export function createChats(options: ChatOptions): Chats {
   /** Says at once that a message came: the answer can take minutes. */
   async function acknowledge(person: string, text: string, threadId: string): Promise<void> {
     try {
-      if (!(await options.refusal(person))) await options.send(person, text, threadId);
+      await options.send(person, text, threadId);
     } catch (error) {
       log(`chat: could not send a notice: ${errorText(error)}`);
     }
@@ -233,27 +246,43 @@ export function createChats(options: ChatOptions): Chats {
     async receive(incoming) {
       const { person, id, receivedAt } = incoming;
       const _id = messageKey(incoming);
-      const base = { _id, person, receivedAt, threadId: id };
+      const text = incoming.text.trim();
+      if (!text) return;
+      if (await store.messages.findOne({ _id })) return wake(person);
       const waiting = await store.messages.countDocuments({
         person,
         state: { $in: ['queued', 'answered'] },
       });
-      const text = incoming.text.trim();
       // Far beyond the limit there is no answer either, or a flood would fill the database
       if (waiting >= options.maxQueued * 2) return;
-      let message: ChatMessage = { ...base, state: 'queued', text };
-      if (!text) return;
-      if (waiting >= options.maxQueued) message = { ...base, state: 'answered', reply: TEXTS.busy };
-      else if (text.length > options.maxMessageChars)
-        message = { ...base, state: 'answered', reply: TEXTS.long };
-      const { upsertedCount } = await store.messages.updateOne(
-        { _id },
-        { $setOnInsert: message },
-        { upsert: true },
-      );
-      // Not for one that came twice, or that is answered at once anyway
-      if (!upsertedCount || message.state !== 'queued' || text.toLowerCase() === '/new')
-        return wake(person);
+      // Whether it is for the model. The rest is answered here, and quickly
+      const isRequest = text.toLowerCase() !== '/new' && !(await options.refusal(person));
+      const lastHour = isRequest && !incoming.goesOn
+        ? await store.messages.countDocuments({
+            person,
+            counts: true,
+            receivedAt: { $gt: new Date(Date.now() - HOUR) },
+          })
+        : 0;
+      let refused: string | undefined;
+      if (waiting >= options.maxQueued) refused = TEXTS.busy;
+      else if (text.length > options.maxMessageChars) refused = TEXTS.long;
+      else if (lastHour >= options.maxPerHour) refused = TEXTS.enough;
+      else if (isRequest && !incoming.goesOn && !served.has(person) && served.size >= options.maxAtOnce)
+        refused = TEXTS.full;
+      // Nothing is awaited between that look and this, so two can't take the same place
+      else if (isRequest) served.add(person);
+      const base = { _id, person, receivedAt, threadId: id };
+      const message: ChatMessage = refused
+        ? { ...base, state: 'answered', reply: refused }
+        : { ...base, state: 'queued', text, ...(isRequest && !incoming.goesOn ? { counts: true } : {}) };
+      try {
+        await store.messages.updateOne({ _id }, { $setOnInsert: message }, { upsert: true });
+      } catch (error) {
+        if (!waiting && !workers.has(person)) served.delete(person);
+        throw error;
+      }
+      if (refused || !isRequest) return wake(person);
       const notice = acknowledge(person, waiting ? TEXTS.later : TEXTS.working, id).finally(() => {
         notices.delete(notice);
         wake(person);

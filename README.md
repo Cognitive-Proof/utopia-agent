@@ -12,7 +12,7 @@ Open Wallet ──DIDComm── Utopia Agent ──A2A── LibreChat (the mode
 
 1. On the page, somebody connects their wallet. The wallet asks whether the agent may act for them.
 2. They write to it in the wallet: “Go to films.utopia-world.dev and reserve Two Left Skis for me.”
-3. Before the agent signs in at a site or sends it anything for the first time, the wallet asks.
+3. Before the agent visits a site for the first time, also only to read it, the wallet asks.
 4. If the site wants agreement to its terms, or a credential, the agent passes the site's signed invitation on. The wallet checks
    it, connects to the site itself, and shows what the site asks.
 
@@ -27,7 +27,10 @@ Each person's agent has a key of its own (`did:key`, RFC 9421 signatures as Web 
 person's agent for another's. The wallet decides what is allowed. This service keeps what the wallet said last, and a message that
 comes twice counts once.
 
-Anyone who can open the page can connect, and then uses the model. It listens on this computer only, until `HOST` says otherwise.
+Anyone who can open the page can connect, and then uses the model. So it works for two people at a time, and takes 20 requests an
+hour from each (`REQUESTS_AT_ONCE`, `REQUESTS_PER_HOUR`); whoever is over that is told to try later. All chats are kept in the
+account of LibreChat that the key belongs to, which the page says. Never give this agent tools or files that aren't for everybody.
+It listens on this computer only, until `HOST` says otherwise.
 
 ## Run it
 

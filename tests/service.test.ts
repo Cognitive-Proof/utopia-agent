@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { start, until } from './setup.ts'
 import { openWallet } from './wallet.ts'
@@ -37,8 +38,8 @@ after(async () => {
 })
 
 /** Somebody who opened the page, and connected a wallet. */
-async function connected() {
-  const tab = here.browser()
+async function connected(at = here) {
+  const tab = at.browser()
   assert.equal((await tab.connect()).status, 201)
   const wallet = await openWallet()
   wallets.push(wallet)
@@ -80,7 +81,7 @@ test('the agent does nothing before the wallet says it may act', { timeout: 60_0
 test('a site learns nothing, and is sent nothing, before the person allows it', { timeout: 60_000 }, async () => {
   const { tab, wallet, call } = await allowed()
   requests = []
-  assert.match(await call('visit_site', { url: 'shop.example.com' }), /Shop/)
+  assert.match(await call('visit_site', { url: 'shop.example.com' }), /^Not done yet/, 'also only to read it')
   const buy = () => call('visit_site', { url: `${SHOP}/buy`, method: 'POST', body: '{"a":1}' })
   assert.match(await buy(), /^Not done yet/)
   assert.match(await buy(), /^Not done yet/)
@@ -88,15 +89,17 @@ test('a site learns nothing, and is sent nothing, before the person allows it', 
   assert.equal(first.body.site, 'shop.example.com')
   assert.equal(wallet.asked.length, 0, 'asked once, not twice')
   assert.match(await call('visit_site', { url: `${SHOP}/find?q=carol` }), /^Not done yet/)
-  assert.ok(requests.every(({ method, signed, url }) => method === 'GET' && !signed && !url.includes('?')))
+  assert.deepEqual(requests, [])
   await wallet.tell('site-answer', { site: 'shop.example.com', allowed: false }, first.id)
   await until('the no', async () => (await tab.me()).activity.some((a: any) => /don’t let/.test(a.text)))
   assert.match(await buy(), /said no/)
-  assert.ok(!requests.some(({ url }) => url === '/buy'))
+  assert.match(await call('visit_site', { url: 'shop.example.com' }), /said no/)
+  assert.deepEqual(requests, [])
 
   // A yes, which comes again later, when it was taken back
   await wallet.tell('site-answer', { site: 'shop.example.com', allowed: true }, undefined, 'the-yes')
   await until('the yes', async () => (await tab.me()).sites.length)
+  assert.match(await call('visit_site', { url: 'shop.example.com' }), /Shop/)
   assert.match(await buy(), /^HTTP 200/)
   assert.deepEqual(requests.at(-1), { method: 'POST', url: '/buy', signed: true, body: '{"a":1}' })
   await wallet.tell('site-answer', { site: 'shop.example.com', allowed: false })
@@ -167,6 +170,49 @@ test('the chat says so when something is taken back', { timeout: 60_000 }, async
   await other.wallet.say('Hello?')
   await other.wallet.hears(/Say yes there first/)
   assert.ok(!other.wallet.said.some((t) => /revoked/.test(t)), 'not for an agent that may not act for them')
+})
+
+test('so many people at once, and so much an hour from each', { timeout: 60_000 }, async () => {
+  const small = await start({ requestsAtOnce: 1, requestsPerHour: 2, patience: 400 })
+  try {
+    const join = async () => {
+      const person = await connected(small)
+      await person.wallet.tell('introduce-answer', { allowed: true }, person.question)
+      await person.wallet.hears(/^Hello, I am/)
+      return person.wallet
+    }
+    const [a, b] = [await join(), await join()]
+    small.librechat.respond(({ text }) => (text === 'slow' ? { state: 'TASK_STATE_WORKING' } : { answer: `You said: ${text}` }))
+    await a.say('slow')
+    await a.hears(/^Processing/)
+    await b.say('me too')
+    await b.hears(/^I’m busy with other people/)
+    // Their own next one waits for the first, as ever
+    await a.say('and this')
+    await a.hears(/^Got it/)
+    const slow = await until('the slow one', () => [...small.librechat.tasks.values()].find((t) => t.state === 'TASK_STATE_WORKING'))
+    Object.assign(slow, { state: 'TASK_STATE_COMPLETED', answer: 'Done at last' })
+    await a.hears(/You said: and this/)
+    // Now there is room again, and what was turned away didn't count
+    await sleep(200)
+    await b.say('now me')
+    await b.hears(/You said: now me/)
+    await a.say('a third')
+    await a.hears(/^That’s as much as I can do/)
+    await a.say('/new')
+    await a.hears(/^New conversation/)
+    await sleep(200)
+    await b.say('again')
+    await b.hears(/You said: again/)
+    assert.deepEqual(small.librechat.received.map(({ text }) => text), ['slow', 'and this', 'now me', 'again'])
+    // To go on after a late yes is not another request
+    const conversation = small.librechat.tasks.get('t3')!.contextId
+    assert.match(await small.tool(conversation, 'visit_site', { url: `${SHOP}/private` }), /^Not done yet/)
+    await b.tell('site-answer', { site: 'shop.example.com', allowed: true }, (await b.next('site')).id)
+    await b.hears(/You said: \(My wallet: I allowed you/)
+  } finally {
+    await small.close()
+  }
 })
 
 test('who may ask what', { timeout: 30_000 }, async () => {

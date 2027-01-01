@@ -1,7 +1,7 @@
 // The two tools. They know nothing of any one site: a site says in its /llms.txt what an agent can do there.
 //
-// What a person decides is never up to the model. Their wallet asks before the agent signs in or sends anything to a site it
-// hasn't dealt with, and a site's own terms are agreed to in the wallet, between it and the site.
+// What a person decides is never up to the model. Their wallet asks before the agent visits a site it hasn't dealt with, also
+// only to read it, and a site's own terms are agreed to in the wallet, between it and the site.
 import { randomBytes, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -120,9 +120,9 @@ export function createTools({ secret, hosts, allows, tell, log, onLateYes, patie
     if (wait_seconds) await sleep(Math.min(wait_seconds, 20) * 1000)
     const text = body === undefined ? undefined : JSON.stringify(body)
     const key = keyFor(secret, person)
-    const get = async (signed: boolean) => {
+    const get = async () => {
       for (let i = 0; ; i++) {
-        const reply = await send(url, { hosts, headers: signed ? signedHeaders(key, 'GET', targetOf(url, hosts)) : {} })
+        const reply = await send(url, { hosts, headers: signedHeaders(key, 'GET', targetOf(url, hosts)) })
         if (!(reply.status >= 300 && reply.status < 400 && reply.location)) return reply
         const target = targetOf(url, hosts)
         const next = new URL(reply.location, target)
@@ -131,9 +131,9 @@ export function createTools({ secret, hosts, allows, tell, log, onLateYes, patie
         url = new URL(next.pathname + next.search, url)
       }
     }
+    const may = await mayUse(person, url.hostname)
+    if (may !== true) return may
     if (method === 'POST') {
-      const may = await mayUse(person, url.hostname)
-      if (may !== true) return may
       const reply = await send(url, { hosts, method, headers: signedHeaders(key, 'POST', targetOf(url, hosts), text ?? ''), ...(text === undefined ? {} : { body: text }) })
       await log(person, `Sent something to ${url.hostname}${reply.status < 400 ? '' : `, which refused it (${reply.status})`}`)
       return show(person, url, reply)
@@ -144,19 +144,7 @@ export function createTools({ secret, hosts, allows, tell, log, onLateYes, patie
       const reply = await send(guide, { hosts }).catch(() => undefined)
       if (reply?.status === 200 && ['text/plain', 'text/markdown'].includes(reply.type)) return show(person, guide, reply, HOW)
     }
-    // A site learns whose agent this is only once the person allows it. And what is in a query could be about them
-    let known = await allows(person, url.hostname)
-    if (!known && url.search) {
-      const may = await mayUse(person, url.hostname)
-      if (may !== true) return may
-      known = true
-    }
-    let reply = await get(known)
-    if (reply.status === 401 && !known) {
-      const may = await mayUse(person, url.hostname)
-      if (may !== true) return may
-      reply = await get(true)
-    }
+    const reply = await get()
     return show(person, url, reply, url.pathname.endsWith('/llms.txt') ? HOW : '')
   }
 

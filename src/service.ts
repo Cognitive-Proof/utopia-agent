@@ -40,6 +40,8 @@ export type ServiceOptions = {
   hosts: Hosts
   agent: AgentClient
   answerTimeoutMs: number
+  requestsAtOnce: number
+  requestsPerHour: number
   patience?: number
   pollMs?: number
   log?: (line: string) => void
@@ -68,6 +70,7 @@ export async function createService(options: ServiceOptions) {
 
   const chats = createChats({
     store, agent: options.agent, send: say, answerTimeoutMs: options.answerTimeoutMs, maxQueued: 20, maxMessageChars: 32_000, log,
+    maxAtOnce: options.requestsAtOnce, maxPerHour: options.requestsPerHour,
     ...(options.pollMs ? { pollMs: options.pollMs } : {}),
     onConversation: async (person, contextId) => void (await store.conversations.updateOne({ _id: contextId }, { $setOnInsert: { person } }, { upsert: true })),
     async refusal(person) {
@@ -90,7 +93,7 @@ export async function createService(options: ServiceOptions) {
     },
     // The model stopped, because the person took their time: it goes on now
     onLateYes: (person, site) =>
-      chats.receive({ person, id: randomUUID(), text: `(My wallet: I allowed you to deal with ${site}. Go on with what I asked you.)`, receivedAt: new Date() }),
+      chats.receive({ person, id: randomUUID(), text: `(My wallet: I allowed you to deal with ${site}. Go on with what I asked you.)`, receivedAt: new Date(), goesOn: true }),
   })
   addMcp(app, {
     token: options.toolsToken, tools,
