@@ -41,6 +41,11 @@ export function readConfig() {
     if (!env(key)) throw new Error(`${key} is not set: see README.md`)
     return env(key)
   }
+  const count = (key: string, fallback: number) => {
+    const value = Number(env(key, String(fallback)))
+    if (!Number.isInteger(value) || value < 1) throw new Error(`${key} is a whole number, 1 or more`)
+    return value
+  }
   return {
     port,
     /** Only this computer, unless it is told otherwise. */
@@ -53,6 +58,10 @@ export function readConfig() {
     librechat: { url: env('LIBRECHAT_URL', 'http://localhost:3080'), apiKey: needed('LIBRECHAT_API_KEY'), agentId: needed('LIBRECHAT_AGENT_ID') },
     hosts: readHosts(env('SITE_HOSTS')),
     answerTimeoutMs: Number(env('ANSWER_TIMEOUT_SECONDS', '900')) * 1000,
+    /** For how many people the model works at the same time. LibreChat's own limit is 2 for one account, which all of them share. */
+    requestsAtOnce: count('REQUESTS_AT_ONCE', 2),
+    /** For one person. */
+    requestsPerHour: count('REQUESTS_PER_HOUR', 20),
     /** Encrypts the DIDComm keys in the database. */
     walletKey: secret('WALLET_KEY', 'wallet-key'),
     /** The keys that sites know the agents by are made from it. */

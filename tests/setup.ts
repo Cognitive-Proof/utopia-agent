@@ -26,7 +26,7 @@ export async function until<T>(what: string, look: () => Promise<T | undefined |
   throw new Error(`timed out: ${what}`)
 }
 
-export async function start({ hosts = {}, patience = 1000 }: { hosts?: Hosts; patience?: number } = {}) {
+export async function start({ hosts = {}, patience = 1000, requestsAtOnce = 50, requestsPerHour = 1000 }: { hosts?: Hosts; patience?: number; requestsAtOnce?: number; requestsPerHour?: number } = {}) {
   const mongo = await new MongoClient(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017', { serverSelectionTimeoutMS: 3000 }).connect()
   const db = mongo.db(`utopia_agent_test_${randomBytes(6).toString('hex')}`)
   const librechat = await startFakeLibreChat()
@@ -37,7 +37,7 @@ export async function start({ hosts = {}, patience = 1000 }: { hosts?: Hosts; pa
   const secrets = { walletKey: randomBytes(16).toString('hex'), agentSecret: 'agent secret', toolsToken: 'test-token' }
   const logged: string[] = []
   const service = await createService({
-    ...secrets, app, db, hosts, patience, publicUrl: url, name: 'Utopia Agent', pollMs: 50, answerTimeoutMs: 20_000, log: (line) => logged.push(line),
+    ...secrets, app, db, hosts, patience, requestsAtOnce, requestsPerHour, publicUrl: url, name: 'Utopia Agent', pollMs: 50, answerTimeoutMs: 20_000, log: (line) => logged.push(line),
     agent: createAgentClient({ url: librechat.url, agentId: 'agent_1', apiKey: API_KEY }),
   })
 
