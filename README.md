@@ -35,8 +35,8 @@ It listens on this computer only, until `HOST` says otherwise.
 ## Run it
 
 Needs Node 22, MongoDB, LibreChat with its A2A server (the branch `feat/didcomm-bridge` of
-[our fork](https://github.com/Cognitive-Proof/LibreChat) has been tried), and an Open Wallet that knows
-`agent-approval/1.0` (its branch `agent-approvals`).
+[our fork](https://github.com/Cognitive-Proof/LibreChat) has been tried), and
+[Open Wallet](https://github.com/Cognitive-Proof/didcomm-tauri-wallet), which knows `agent-approval/1.0`.
 
 1. `npm install`, and copy `.env.example` to `.env`.
 2. Add [librechat.example.yaml](librechat.example.yaml) to LibreChat's settings, and restart it.
